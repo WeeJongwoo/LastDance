@@ -29,6 +29,11 @@ public:
 	void OnComboWindowBegin(const UAnimSequenceBase* Animation);
 	void OnComboWindowEnd(const UAnimSequenceBase* Animation);
 
+	// 이 몽타주가 현재 액션이면 그 Serial, 아니면 INDEX_NONE
+	int32 GetActionSerial(const UAnimSequenceBase* Animation) const;
+	// 서버가 승인한 액션의 Serial인지
+	bool IsActiveActionSerial(int32 Serial) const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -90,6 +95,9 @@ private:
 
 	// 액션 시작·리셋마다 증가. 지나간 몽타주의 종료 콜백을 걸러냄
 	int32 ActionSerial = 0;
+
+	// 서버가 승인한 액션의 Serial (서버에서만 사용)
+	int32 ServerActionSerial = INDEX_NONE;
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsAttacking)
 	bool bIsAttacking = false;

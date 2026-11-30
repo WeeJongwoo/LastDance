@@ -229,6 +229,7 @@ void ULDAttackComboComponent::ResetCombo()
 	BufferedCommand = ELDAttackCommand::None;
 	bComboWindowOpen = false;
 	++ActionSerial;
+	ServerActionSerial = INDEX_NONE; // 거절·ActionEnd 모두 여기로 옴
 
 	SetAttacking(false);
 }
@@ -345,6 +346,17 @@ bool ULDAttackComboComponent::IsCurrentActionMontage(const UAnimSequenceBase* An
 	return ComboData && ComboData->Actions.IsValidIndex(CurrentActionIndex) && ComboData->Actions[CurrentActionIndex].Montage.Get() == Animation;
 }
 
+int32 ULDAttackComboComponent::GetActionSerial(const UAnimSequenceBase* Animation) const
+{
+	return IsCurrentActionMontage(Animation) ? ActionSerial : INDEX_NONE;
+}
+
+bool ULDAttackComboComponent::IsActiveActionSerial(int32 Serial) const
+{
+	// 리슨 서버 호스트는 로컬 Serial이 곧 서버 상태
+	return Serial != INDEX_NONE && Serial == (IsLocallyControlled() ? ActionSerial : ServerActionSerial);
+}
+
 //================== RPC ==================//
 
 void ULDAttackComboComponent::ServerRPC_RequestAction_Implementation(uint8 ActionIndex, float ClientStartTime, int32 RequestSerial)
@@ -362,6 +374,7 @@ void ULDAttackComboComponent::ServerRPC_RequestAction_Implementation(uint8 Actio
 		}
 
 		CurrentActionIndex = ActionIndex;
+		ServerActionSerial = RequestSerial;
 		SetAttacking(true);
 	}
 

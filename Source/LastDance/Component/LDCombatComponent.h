@@ -7,6 +7,8 @@
 #include "Types/LDCombatTypes.h"
 #include "LDCombatComponent.generated.h"
 
+class UAnimSequenceBase;
+
 DECLARE_DELEGATE_OneParam(FOnAttackHitDelegate, const FHitResult&);
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
@@ -18,11 +20,11 @@ public:
 	ULDCombatComponent();
 
 	// 공격 트레이스 시작/종료
-	void BeginAttackTrace();
-	void EndAttackTrace();
+	void BeginAttackTrace(const UAnimSequenceBase* Animation);
+	void EndAttackTrace(const UAnimSequenceBase* Animation);
 
 	// AnimNotify에서 호출: 샘플 배열로 트레이스 실행
-	void ExecuteAttackTraceSamples(const TArray<FAttackTraceSample>& Samples, const FAttackTraceParams& Params, ETraceChannelType Channel);
+	void ExecuteAttackTraceSamples(const UAnimSequenceBase* Animation, const TArray<FAttackTraceSample>& Samples, const FAttackTraceParams& Params, ETraceChannelType Channel);
 
 	void PerformAttackTrace(const FVector& Start, const FVector& End, ETraceChannelType Channel, const FAttackTraceParams& Params);
 
@@ -45,7 +47,7 @@ private:
 	void ProcessHits(const TArray<FHitResult>& HitResults);
 
 	UFUNCTION(Server, Reliable)
-	void ServerRPC_ProcessHit(const TArray<FHitResult>& HitResults);
+	void ServerRPC_ProcessHit(const TArray<FHitResult>& HitResults, int32 ActionSerial);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRPC_AttackTraceStart();
@@ -61,4 +63,9 @@ protected:
 	TSet<AActor*> HitActors;
 
 	bool bAttackTraceActive = false;
+
+	// 현재 트레이스가 속한 액션의 Serial
+	int32 TraceSerial = INDEX_NONE;
+	// 현재 트레이스를 시작한 몽타주. 비교 용도로만 쓰고 역참조하지 않음
+	const UAnimSequenceBase* TraceAnimation = nullptr;
 };

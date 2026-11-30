@@ -2,6 +2,7 @@
 
 
 #include "Component/LDCombatComponent.h"
+#include "Component/LDAttackComboComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "DrawDebugHelpers.h"
 #include "Components/CapsuleComponent.h"
@@ -24,35 +25,47 @@ void ULDCombatComponent::InitializeComponent()
 	HitActors.Empty();
 }
 
-void ULDCombatComponent::BeginAttackTrace()
+void ULDCombatComponent::BeginAttackTrace(const UAnimSequenceBase* Animation)
 {
-	//LD_LOG(LDLog, Log, TEXT("Begin"));
-
 	APawn* Owner = Cast<APawn>(GetOwner());
-	if (Owner && Owner->IsLocallyControlled())
+	if (!Owner || !Owner->IsLocallyControlled())
 	{
-		HitActors.Empty();
-		bAttackTraceActive = true;
-		ServerRPC_AttackTraceStart();
+		return;
 	}
+
+	// 콤보가 없는 캐릭터(보스)는 0
+	const ULDAttackComboComponent* Combo = Owner->FindComponentByClass<ULDAttackComboComponent>();
+	const int32 Serial = Combo ? Combo->GetActionSerial(Animation) : 0;
+	if (Serial == INDEX_NONE)
+	{
+		return; // 이미 다음 액션으로 넘어간(블렌드아웃 중) 몽타주
+	}
+
+	TraceSerial = Serial;
+	TraceAnimation = Animation;
+	HitActors.Empty();
+	bAttackTraceActive = true;
+	ServerRPC_AttackTraceStart();
 }
 
-void ULDCombatComponent::EndAttackTrace()
+void ULDCombatComponent::EndAttackTrace(const UAnimSequenceBase* Animation)
 {
-	//LD_LOG(LDLog, Log, TEXT("Begin"));
-
 	APawn* Owner = Cast<APawn>(GetOwner());
-	if (Owner && Owner->IsLocallyControlled())
+	// 이전 몽타주의 늦은 End가 현재 트레이스를 끄지 않도록
+	if (!Owner || !Owner->IsLocallyControlled() || Animation != TraceAnimation)
 	{
-		ServerRPC_AttackTraceEnd();
-		HitActors.Empty();
-		bAttackTraceActive = false;
+		return;
 	}
+
+	ServerRPC_AttackTraceEnd();
+	HitActors.Empty();
+	bAttackTraceActive = false;
+	TraceAnimation = nullptr;
 }
 
-void ULDCombatComponent::ExecuteAttackTraceSamples(const TArray<FAttackTraceSample>& Samples, const FAttackTraceParams& Params, ETraceChannelType Channel)
+void ULDCombatComponent::ExecuteAttackTraceSamples(const UAnimSequenceBase* Animation, const TArray<FAttackTraceSample>& Samples, const FAttackTraceParams& Params, ETraceChannelType Channel)
 {
-	if (!bAttackTraceActive || Samples.Num() == 0)
+	if (!bAttackTraceActive || Animation != TraceAnimation || Samples.Num() == 0)
 	{
 		return;
 	}
@@ -245,7 +258,7 @@ void ULDCombatComponent::PerformBladeSurfaceSweep(UWorld* World,
 
 void ULDCombatComponent::ProcessHits(const TArray<FHitResult>& HitResults)
 {
-	ServerRPC_ProcessHit(HitResults);
+	ServerRPC_ProcessHit(HitResults, TraceSerial);
 }
 
 ECollisionChannel ULDCombatComponent::GetCollisionChannel(ETraceChannelType Channel) const
@@ -273,8 +286,16 @@ void ULDCombatComponent::ServerRPC_AttackTraceEnd_Implementation()
 	HitActors.Empty();
 }
 
-void ULDCombatComponent::ServerRPC_ProcessHit_Implementation(const TArray<FHitResult>& HitResults)
+void ULDCombatComponent::ServerRPC_ProcessHit_Implementation(const TArray<FHitResult>& HitResults, int32 ActionSerial)
 {
+	// 서버가 승인한 액션의 히트만 인정 (거절됐거나 이미 다음 액션으로 넘어간 공격은 버림)
+	const ULDAttackComboComponent* Combo = GetOwner()->FindComponentByClass<ULDAttackComboComponent>();
+	if (Combo && !Combo->IsActiveActionSerial(ActionSerial))
+	{
+		LD_LOG(LDLog, Verbose, TEXT("Stale hit dropped: Serial=%d"), ActionSerial);
+		return;
+	}
+
 	for (const FHitResult& Hit : HitResults)
 	{
 		AActor* HitActor = Hit.GetActor();

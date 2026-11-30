@@ -24,7 +24,7 @@ void UAnimNotifyState_AttackTrace::NotifyBegin(USkeletalMeshComponent* MeshComp,
 	{
 		if (ULDCombatComponent* CombatComp = CombatInterface->GetCombatComponent())
 		{
-			CombatComp->BeginAttackTrace();
+			CombatComp->BeginAttackTrace(Animation);
 		}
 	}
 }
@@ -157,7 +157,7 @@ void UAnimNotifyState_AttackTrace::NotifyTick(USkeletalMeshComponent* MeshComp, 
 	Params.bUseBladeSurface = bUseBladeSurface;
 	Params.bShowDebugTrace = bShowDebugTrace;
 
-	CombatComp->ExecuteAttackTraceSamples(Samples, Params, Channel);
+	CombatComp->ExecuteAttackTraceSamples(Animation, Samples, Params, Channel);
 
 	LastCheckedFrame[MeshComp] = CurrentFrame;
 }
@@ -174,7 +174,7 @@ void UAnimNotifyState_AttackTrace::NotifyEnd(USkeletalMeshComponent* MeshComp, U
 	{
 		if (ULDCombatComponent* CombatComp = CombatInterface->GetCombatComponent())
 		{
-			CombatComp->EndAttackTrace();
+			CombatComp->EndAttackTrace(Animation);
 		}
 	}
 }
