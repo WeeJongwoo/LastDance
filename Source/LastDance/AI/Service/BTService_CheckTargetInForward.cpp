@@ -9,7 +9,7 @@
 UBTService_CheckTargetInForward::UBTService_CheckTargetInForward()
 {
     NodeName = TEXT("CheckTargetInForward");
-    Interval = 0.001;
+    Interval = 0.1f;
     FOVAngle = 15.0f;
 }
 
