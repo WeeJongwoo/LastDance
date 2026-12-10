@@ -35,13 +35,13 @@ void ULDCombatComponent::BeginAttackTrace(const UAnimSequenceBase* Animation)
 
 	// 콤보가 없는 캐릭터(보스)는 0
 	const ULDAttackComboComponent* Combo = Owner->FindComponentByClass<ULDAttackComboComponent>();
-	const int32 Serial = Combo ? Combo->GetActionSerial(Animation) : 0;
-	if (Serial == INDEX_NONE)
+	const int32 ActionIndex = Combo ? Combo->GetActionIndex(Animation) : 0;
+	if (ActionIndex == INDEX_NONE)
 	{
 		return; // 이미 다음 액션으로 넘어간(블렌드아웃 중) 몽타주
 	}
 
-	TraceSerial = Serial;
+	TraceActionIndex = ActionIndex;
 	TraceAnimation = Animation;
 	HitActors.Empty();
 	bAttackTraceActive = true;
@@ -258,7 +258,7 @@ void ULDCombatComponent::PerformBladeSurfaceSweep(UWorld* World,
 
 void ULDCombatComponent::ProcessHits(const TArray<FHitResult>& HitResults)
 {
-	ServerRPC_ProcessHit(HitResults, TraceSerial);
+	ServerRPC_ProcessHit(HitResults, TraceActionIndex);
 }
 
 ECollisionChannel ULDCombatComponent::GetCollisionChannel(ETraceChannelType Channel) const
@@ -286,13 +286,14 @@ void ULDCombatComponent::ServerRPC_AttackTraceEnd_Implementation()
 	HitActors.Empty();
 }
 
-void ULDCombatComponent::ServerRPC_ProcessHit_Implementation(const TArray<FHitResult>& HitResults, int32 ActionSerial)
+void ULDCombatComponent::ServerRPC_ProcessHit_Implementation(const TArray<FHitResult>& HitResults, int32 ActionIndex)
 {
-	// 서버가 승인한 액션의 히트만 인정 (거절됐거나 이미 다음 액션으로 넘어간 공격은 버림)
+	// 서버가 승인한 현재 액션의 히트만 인정 (거절됐거나 이미 다음 액션으로 넘어간 공격은 버림)
+	// RequestAction과 같은 액터 채널의 Reliable RPC라 순서가 보장됨
 	const ULDAttackComboComponent* Combo = GetOwner()->FindComponentByClass<ULDAttackComboComponent>();
-	if (Combo && !Combo->IsActiveActionSerial(ActionSerial))
+	if (Combo && !Combo->IsCurrentAction(ActionIndex))
 	{
-		LD_LOG(LDLog, Verbose, TEXT("Stale hit dropped: Serial=%d"), ActionSerial);
+		LD_LOG(LDLog, Verbose, TEXT("Stale hit dropped: ActionIndex=%d"), ActionIndex);
 		return;
 	}
 

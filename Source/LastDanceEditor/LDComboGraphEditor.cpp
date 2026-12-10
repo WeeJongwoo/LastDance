@@ -390,7 +390,7 @@ void FLDComboGraphEditor::CutSelectedNodes()
 
 void FLDComboGraphEditor::PasteNodes()
 {
-	const FVector2D PasteLocation = GraphEditor->GetPasteLocation();
+	const FVector2f PasteLocation = GraphEditor->GetPasteLocation2f();
 	UEdGraph* Graph = ComboData->ComboGraph;
 
 	const FScopedTransaction Transaction(FGenericCommands::Get().Paste->GetDescription());

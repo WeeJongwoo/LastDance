@@ -47,7 +47,7 @@ private:
 	void ProcessHits(const TArray<FHitResult>& HitResults);
 
 	UFUNCTION(Server, Reliable)
-	void ServerRPC_ProcessHit(const TArray<FHitResult>& HitResults, int32 ActionSerial);
+	void ServerRPC_ProcessHit(const TArray<FHitResult>& HitResults, int32 ActionIndex);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRPC_AttackTraceStart();
@@ -64,8 +64,8 @@ protected:
 
 	bool bAttackTraceActive = false;
 
-	// 현재 트레이스가 속한 액션의 Serial
-	int32 TraceSerial = INDEX_NONE;
+	// 현재 트레이스가 속한 콤보 액션 인덱스
+	int32 TraceActionIndex = INDEX_NONE;
 	// 현재 트레이스를 시작한 몽타주. 비교 용도로만 쓰고 역참조하지 않음
 	const UAnimSequenceBase* TraceAnimation = nullptr;
 };

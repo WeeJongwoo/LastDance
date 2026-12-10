@@ -65,6 +65,7 @@ enum class ELDAttackCommand : uint8
 	RMB,
 	LMB_RMB,
 	Q,
+	E,
 
 	MAX             UMETA(Hidden)
 };

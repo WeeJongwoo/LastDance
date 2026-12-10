@@ -4,8 +4,8 @@
 #include "Component/LDAttackComboComponent.h"
 #include "Data/LDComboDataAsset.h"
 #include "Character/LDCharacterMovementComponent.h"
-#include "Character/LDBaseCharacter.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimInstance.h"
@@ -229,7 +229,6 @@ void ULDAttackComboComponent::ResetCombo()
 	BufferedCommand = ELDAttackCommand::None;
 	bComboWindowOpen = false;
 	++ActionSerial;
-	ServerActionSerial = INDEX_NONE; // 거절·ActionEnd 모두 여기로 옴
 
 	SetAttacking(false);
 }
@@ -243,32 +242,36 @@ void ULDAttackComboComponent::SetAttacking(bool bNewAttacking)
 void ULDAttackComboComponent::ApplyMovementMode()
 {
 	ACharacter* Character = GetOwnerCharacter();
-	if (!Character)
+	if (!Character || !Character->IsLocallyControlled())
 	{
+		// 이동은 오너 클라의 입력으로만 결정되므로 서버/프록시는 할 일 없음
 		return;
 	}
 
-	UCharacterMovementComponent* MoveComp = Character->GetCharacterMovement();
-	if (!MoveComp)
-	{
-		return;
-	}
-
-	// 사망 후에는 DisableMovement가 설정한 MOVE_None을 유지 (몽타주 종료 콜백이 Walking으로 되돌리지 않도록)
-	const ALDBaseCharacter* LDCharacter = Cast<ALDBaseCharacter>(Character);
-	if (LDCharacter && LDCharacter->IsDeathHandled())
+	AController* Controller = Character->GetController();
+	if (!Controller)
 	{
 		return;
 	}
 
 	if (bIsAttacking)
 	{
-		MoveComp->SetMovementMode(MOVE_None);
+		// SetIgnoreMoveInput은 카운터라 콤보 연속 호출 시 중복 증가 방지
+		if (!Controller->IsMoveInputIgnored())
+		{
+			Controller->SetIgnoreMoveInput(true);
+
+			// 지상에서만 즉시 정지 (공중은 관성·낙하 유지)
+			if (Character->GetCharacterMovement()->IsMovingOnGround())
+			{
+				Character->GetCharacterMovement()->StopMovementImmediately();
+			}
+		}
 	}
-	else if (MoveComp->MovementMode == MOVE_None)
+	else
 	{
-		// 공격으로 멈춘 경우에만 복구 (구르기·낙하 상태는 건드리지 않음)
-		MoveComp->SetMovementMode(MOVE_Walking);
+		// shortcut: 다른 곳에서 건 입력 무시도 같이 풀림, 컷신 등에서 쓰게 되면 자체 bool로 추적
+		Controller->ResetIgnoreMoveInput();
 	}
 }
 
@@ -346,15 +349,9 @@ bool ULDAttackComboComponent::IsCurrentActionMontage(const UAnimSequenceBase* An
 	return ComboData && ComboData->Actions.IsValidIndex(CurrentActionIndex) && ComboData->Actions[CurrentActionIndex].Montage.Get() == Animation;
 }
 
-int32 ULDAttackComboComponent::GetActionSerial(const UAnimSequenceBase* Animation) const
+int32 ULDAttackComboComponent::GetActionIndex(const UAnimSequenceBase* Animation) const
 {
-	return IsCurrentActionMontage(Animation) ? ActionSerial : INDEX_NONE;
-}
-
-bool ULDAttackComboComponent::IsActiveActionSerial(int32 Serial) const
-{
-	// 리슨 서버 호스트는 로컬 Serial이 곧 서버 상태
-	return Serial != INDEX_NONE && Serial == (IsLocallyControlled() ? ActionSerial : ServerActionSerial);
+	return IsCurrentActionMontage(Animation) ? CurrentActionIndex : INDEX_NONE;
 }
 
 //================== RPC ==================//
@@ -374,7 +371,6 @@ void ULDAttackComboComponent::ServerRPC_RequestAction_Implementation(uint8 Actio
 		}
 
 		CurrentActionIndex = ActionIndex;
-		ServerActionSerial = RequestSerial;
 		SetAttacking(true);
 	}
 

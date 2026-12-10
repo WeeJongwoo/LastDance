@@ -43,7 +43,7 @@ const FPinConnectionResponse ULDComboGraphSchema::CanCreateConnection(const UEdG
 	return FPinConnectionResponse(Response, LOCTEXT("ReplaceLink", "Connect"));
 }
 
-void ULDComboGraphSchema::DroppedAssetsOnGraph(const TArray<FAssetData>& Assets, const FVector2D& GraphPosition, UEdGraph* Graph) const
+void ULDComboGraphSchema::DroppedAssetsOnGraph(const TArray<struct FAssetData>& Assets, const FVector2f& GraphPosition, UEdGraph* Graph) const
 {
 	const FScopedTransaction Transaction(LOCTEXT("DropMontage", "Add Combo Action"));
 
